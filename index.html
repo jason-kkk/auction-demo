@@ -1,0 +1,963 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>拍卖详情页 Demo</title>
+    <style>
+      :root {
+        --bg: #eef1f6;
+        --bg-2: #f8f4ec;
+        --card: rgba(255, 255, 255, 0.84);
+        --card-border: rgba(255, 255, 255, 0.72);
+        --text: #111827;
+        --muted: #6b7280;
+        --accent: #f59e0b;
+        --accent-2: #0ea5e9;
+        --shadow: 0 22px 50px rgba(15, 23, 42, 0.08);
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        color: var(--text);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background:
+          radial-gradient(circle at top left, rgba(245, 158, 11, 0.16), transparent 28%),
+          radial-gradient(circle at top right, rgba(14, 165, 233, 0.15), transparent 26%),
+          linear-gradient(180deg, var(--bg-2) 0%, var(--bg) 100%);
+      }
+
+      .page {
+        position: relative;
+        overflow: hidden;
+        min-height: 100vh;
+        padding: 28px 24px 40px;
+      }
+
+      .glow {
+        position: absolute;
+        z-index: 0;
+        width: 420px;
+        height: 420px;
+        border-radius: 50%;
+        filter: blur(14px);
+        opacity: 0.55;
+        pointer-events: none;
+      }
+      .glow.left { top: -120px; left: -90px; background: radial-gradient(circle, rgba(251,191,36,.35), rgba(251,191,36,0)); }
+      .glow.right { top: 180px; right: -120px; background: radial-gradient(circle, rgba(56,189,248,.22), rgba(56,189,248,0)); }
+
+      .wrap { position: relative; z-index: 1; width: min(1400px, 100%); margin: 0 auto; }
+      .topbar, .content { width: 100%; }
+      .topbar {
+        display: flex; justify-content: space-between; gap: 20px; align-items: center; margin-bottom: 22px;
+      }
+      .brand { display: flex; align-items: center; gap: 16px; }
+      .brand-mark {
+        width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center;
+        background: linear-gradient(135deg, #111827 0%, #3f3f46 100%);
+        color: white; font-size: 22px; font-weight: 800; box-shadow: 0 16px 36px rgba(17,24,39,.18);
+      }
+      .eyebrow, .card-kicker {
+        margin: 0 0 4px; text-transform: uppercase; letter-spacing: .14em; font-size: 11px; font-weight: 700; color: #a16207;
+      }
+      .brand-copy h1, .section-head h2, .gallery-head h2, .bid-summary h2, .seller-header h2 {
+        margin: 0; line-height: 1.12; color: var(--text);
+      }
+      .brand-copy h1 { font-size: clamp(22px, 2vw, 30px); }
+      .subtext { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+      .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+      .btn {
+        appearance: none; border: 1px solid rgba(148,163,184,.22); background: rgba(255,255,255,.9);
+        border-radius: 999px; padding: 10px 16px; font: inherit; color: var(--text); cursor: pointer;
+      }
+      .btn.primary { background: linear-gradient(135deg, #111827, #374151); color: white; border-color: transparent; }
+      .btn.accent { background: linear-gradient(135deg, #f59e0b, #f97316); color: white; border-color: transparent; }
+      .btn:hover { transform: translateY(-1px); }
+
+      .breadcrumb {
+        display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; margin-bottom: 18px;
+      }
+      .breadcrumb strong { color: var(--text); }
+
+      .hero-grid, .info-grid { display: grid; gap: 18px; }
+      .hero-grid { grid-template-columns: minmax(0, 1.5fr) minmax(360px, .9fr); margin-bottom: 18px; }
+      .info-grid { grid-template-columns: minmax(0, 1.5fr) minmax(320px, .9fr); }
+
+      .card {
+        background: var(--card); border: 1px solid var(--card-border); border-radius: 28px; box-shadow: var(--shadow); backdrop-filter: blur(18px);
+      }
+      .gallery-card, .bid-card, .details-card, .seller-card { padding: 22px; }
+      .gallery-head, .section-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 18px; }
+      .tags, .badges, .quick-bids { display: flex; flex-wrap: wrap; gap: 8px; }
+      .tag {
+        border: 1px solid rgba(251,191,36,.18); background: rgba(255,255,255,.88); border-radius: 999px;
+        padding: 7px 12px; font-size: 13px; color: #92400e;
+      }
+
+      .gallery-main {
+        position: relative; width: 100%; padding: 0; border: none; border-radius: 24px; overflow: hidden; cursor: zoom-in;
+        background: #0f172a; aspect-ratio: 16 / 10; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+      }
+      .gallery-main img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .gallery-overlay {
+        position: absolute; left: 18px; right: 18px; bottom: 18px; display: flex; justify-content: space-between; gap: 12px; align-items: center;
+        padding: 14px 16px; border-radius: 18px; color: white; background: linear-gradient(135deg, rgba(17,24,39,.82), rgba(17,24,39,.46));
+      }
+      .thumbs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+      .thumb {
+        border: 1px solid rgba(148,163,184,.24); background: rgba(255,255,255,.7); border-radius: 18px; overflow: hidden;
+        text-align: left; padding: 0; cursor: pointer; transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+      }
+      .thumb:hover, .thumb.active { transform: translateY(-2px); border-color: rgba(245,158,11,.5); box-shadow: 0 12px 30px rgba(15,23,42,.12); }
+      .thumb img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
+      .thumb span { display: block; padding: 12px 14px; color: var(--text); font-size: 14px; font-weight: 600; }
+
+      .gallery-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+      .meta-chip {
+        padding: 16px; border-radius: 18px; background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,251,241,.76));
+        border: 1px solid rgba(251,191,36,.18);
+      }
+      .meta-value { display: block; color: var(--text); font-size: 18px; font-weight: 800; }
+      .meta-label { color: var(--muted); font-size: 12px; }
+
+      .bid-card { position: sticky; top: 20px; }
+      .item-title { margin: 10px 0 0; color: #4b5563; font-size: 14px; }
+      .price-box { display: grid; gap: 12px; margin: 18px 0 16px; padding: 16px; border-radius: 22px; background: linear-gradient(180deg, rgba(17,24,39,.04), rgba(251,191,36,.08)); }
+      .price-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+      .price-row span { color: var(--muted); }
+      .price-row strong { color: var(--text); font-size: 18px; }
+      .price-muted { color: #9a3412; }
+      .countdown-box {
+        display: flex; justify-content: space-between; gap: 14px; align-items: center; margin-bottom: 18px;
+        padding: 16px 18px; border-radius: 22px; background: linear-gradient(135deg, rgba(15,23,42,.96), rgba(17,24,39,.84)); color: white;
+      }
+      .countdown-box h3 { margin: 0; font-size: 18px; }
+      .countdown-pill { padding: 12px 14px; border-radius: 999px; background: rgba(255,255,255,.1); font-weight: 700; letter-spacing: .04em; }
+      .form-label { font-size: 13px; font-weight: 700; color: #374151; display: block; margin-bottom: 6px; }
+      .input, .textarea {
+        width: 100%; border: 1px solid rgba(148,163,184,.25); border-radius: 14px; padding: 12px 14px; font: inherit; background: rgba(255,255,255,.92);
+      }
+      .textarea { min-height: 92px; resize: vertical; }
+      .bid-form { display: grid; gap: 14px; }
+      .quick-bid {
+        border: 1px solid rgba(251,191,36,.24); background: rgba(255,255,255,.88); color: #92400e; border-radius: 999px; padding: 9px 14px;
+        font: inherit; font-weight: 700; cursor: pointer;
+      }
+      .action-button { width: 100%; }
+      .mini-notes { display: grid; gap: 10px; margin-top: 6px; }
+      .note { display: flex; gap: 10px; align-items: center; color: #4b5563; font-size: 14px; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(135deg, #f59e0b, #f97316); }
+
+      .tabs { min-width: 280px; display: flex; gap: 8px; }
+      .tab {
+        border: 1px solid rgba(148,163,184,.18); background: rgba(255,255,255,.8); border-radius: 999px; padding: 10px 14px;
+        font: inherit; cursor: pointer;
+      }
+      .tab.active { background: linear-gradient(135deg, #111827, #374151); color: white; border-color: transparent; }
+      .tab-panel { padding-top: 10px; }
+      .description-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+      .desc-item {
+        padding: 16px; border-radius: 18px; background: rgba(255,255,255,.85); border: 1px solid rgba(148,163,184,.16);
+      }
+      .desc-label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+      .desc-value { color: var(--text); font-size: 16px; font-weight: 700; }
+      .paragraphs { display: grid; gap: 12px; color: #4b5563; line-height: 1.8; }
+      .spec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .spec-item {
+        padding: 16px; border-radius: 18px; background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(248,250,252,.88));
+        border: 1px solid rgba(148,163,184,.16);
+      }
+      .spec-label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+      .spec-value { color: var(--text); font-size: 16px; font-weight: 700; }
+      .shipping-line { display: grid; gap: 14px; }
+      .shipping-step {
+        display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,.82);
+        border: 1px solid rgba(251,191,36,.14);
+      }
+      .step-index {
+        width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+        background: linear-gradient(135deg, #111827, #374151); color: white; font-weight: 800; flex: 0 0 auto;
+      }
+      .shipping-step h3 { margin: 0 0 4px; font-size: 16px; }
+      .shipping-step p { margin: 0; color: var(--muted); }
+      .timeline { display: grid; gap: 10px; }
+      .timeline-card {
+        padding: 14px 16px; border-radius: 16px; background: rgba(255,255,255,.82); border: 1px solid rgba(148,163,184,.16);
+      }
+      .timeline-card strong { display: block; color: var(--text); margin-bottom: 6px; }
+      .timeline-card p { margin: 0; color: var(--muted); }
+
+      .seller-card { display: grid; gap: 18px; }
+      .seller-header { display: flex; align-items: center; gap: 16px; }
+      .avatar {
+        width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center;
+        background: linear-gradient(135deg, #0f172a, #f59e0b); color: white; font-size: 22px; font-weight: 800;
+      }
+      .seller-sub { margin: 8px 0 0; color: var(--muted); }
+      .seller-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+      .seller-stats div {
+        padding: 16px 12px; border-radius: 18px; background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(248,250,252,.88));
+        border: 1px solid rgba(148,163,184,.16); text-align: center;
+      }
+      .seller-stats strong { display: block; color: var(--text); font-size: 18px; }
+      .seller-stats span { color: var(--muted); font-size: 12px; }
+      .seller-note {
+        padding: 16px; border-radius: 20px; background: linear-gradient(180deg, rgba(17,24,39,.05), rgba(251,191,36,.08));
+      }
+      .seller-note p:last-child { margin: 6px 0 0; color: #4b5563; line-height: 1.7; }
+
+      .settings-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 18px; }
+      .settings-form { display: grid; gap: 18px; }
+      .settings-section {
+        padding: 16px; border-radius: 20px; background: rgba(248,250,252,.9); border: 1px solid rgba(148,163,184,.16);
+      }
+      .settings-title { margin: 0 0 12px; font-size: 14px; font-weight: 800; color: var(--text); }
+      .settings-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+      .settings-hint { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+      .preview-tile {
+        margin-top: 12px; border-radius: 18px; overflow: hidden; border: 1px solid rgba(148,163,184,.16); background: #fff;
+      }
+      .preview-tile img { width: 100%; display: block; aspect-ratio: 16 / 10; object-fit: cover; }
+      .hidden { display: none; }
+
+      .overlay {
+        position: fixed; inset: 0; background: rgba(15,23,42,.55); display: none; place-items: center; z-index: 20; padding: 20px;
+      }
+      .overlay.open { display: grid; }
+      .modal {
+        width: min(980px, 96vw); max-height: 92vh; overflow: auto;
+        background: rgba(255,255,255,.96); border-radius: 28px; box-shadow: 0 30px 90px rgba(15,23,42,.2); padding: 22px;
+      }
+      .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+      .modal-image { width: 100%; border-radius: 22px; display: block; }
+
+      @media (max-width: 1180px) {
+        .hero-grid, .info-grid, .settings-grid { grid-template-columns: 1fr; }
+        .bid-card { position: static; }
+      }
+      @media (max-width: 720px) {
+        .page { padding: 18px 14px 28px; }
+        .topbar { flex-direction: column; align-items: stretch; }
+        .actions { justify-content: flex-start; }
+        .gallery-head, .section-head { flex-direction: column; }
+        .gallery-meta, .spec-grid, .description-grid, .seller-stats { grid-template-columns: 1fr; }
+        .thumbs { grid-template-columns: 1fr; }
+        .countdown-box { flex-direction: column; align-items: flex-start; }
+        .tabs { min-width: 0; width: 100%; flex-wrap: wrap; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="glow left"></div>
+      <div class="glow right"></div>
+      <div class="wrap">
+        <header class="topbar">
+          <div class="brand">
+            <div class="brand-mark">A</div>
+            <div class="brand-copy">
+              <p class="eyebrow">Auction detail demo</p>
+              <h1 id="page-title"></h1>
+              <p class="subtext" id="page-subtitle"></p>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn accent" id="btn-edit">编辑素材</button>
+            <button class="btn" id="btn-copy">复制链接</button>
+            <button class="btn primary" id="btn-watch">关注卖家</button>
+          </div>
+        </header>
+
+        <main class="content">
+          <nav class="breadcrumb">
+            <span>首页</span><span>/</span><span>拍卖</span><span>/</span><span>商品详情</span><span>/</span>
+            <strong id="lot-number"></strong>
+          </nav>
+
+          <section class="hero-grid">
+            <article class="card gallery-card">
+              <div class="gallery-head">
+                <div>
+                  <p class="card-kicker">主图展示</p>
+                  <h2>点击缩略图切换，点击主图放大查看</h2>
+                </div>
+                <div class="tags" id="listing-tags"></div>
+              </div>
+              <button class="gallery-main" id="main-image-btn" type="button">
+                <img id="main-image" alt="主图" />
+                <div class="gallery-overlay">
+                  <span class="gallery-label" id="main-image-label"></span>
+                  <span class="gallery-hint">单击放大预览</span>
+                </div>
+              </button>
+              <div class="thumbs" id="thumbs"></div>
+              <div class="gallery-meta">
+                <div class="meta-chip"><span class="meta-value" id="bid-count"></span><span class="meta-label">次出价</span></div>
+                <div class="meta-chip"><span class="meta-value" id="watchers"></span><span class="meta-label">人正在围观</span></div>
+                <div class="meta-chip"><span class="meta-value" id="countdown-meta"></span><span class="meta-label">距离结束</span></div>
+              </div>
+            </article>
+
+            <aside class="card bid-card">
+              <div class="bid-summary">
+                <p class="card-kicker">当前竞拍</p>
+                <h2>拍卖详情信息面板</h2>
+                <p class="item-title" id="item-subtitle"></p>
+              </div>
+              <div class="price-box">
+                <div class="price-row"><span>当前价格</span><strong id="current-bid"></strong></div>
+                <div class="price-row"><span>即决价格</span><strong class="price-muted" id="buyout-price"></strong></div>
+                <div class="price-row"><span>起拍增幅</span><strong id="min-increment"></strong></div>
+              </div>
+              <div class="countdown-box">
+                <div><p class="card-kicker">结束时间</p><h3 id="end-at"></h3></div>
+                <div class="countdown-pill" id="countdown-pill"></div>
+              </div>
+              <div class="bid-form">
+                <div>
+                  <label class="form-label" for="bid-input">输入你的出价</label>
+                  <input class="input" type="number" id="bid-input" />
+                </div>
+                <div class="quick-bids" id="quick-bids"></div>
+                <button class="btn primary action-button" id="btn-bid">提交出价</button>
+                <button class="btn action-button" id="btn-buy">直接购买</button>
+              </div>
+              <div class="mini-notes">
+                <div class="note"><span class="dot"></span><span>匿名配送</span></div>
+                <div class="note"><span class="dot"></span><span id="seller-summary-note"></span></div>
+                <div class="note"><span class="dot"></span><span>图片和价格都可在页面里直接改</span></div>
+              </div>
+            </aside>
+          </section>
+
+          <section class="info-grid">
+            <article class="card details-card">
+              <div class="section-head">
+                <div>
+                  <p class="card-kicker">商品信息</p>
+                  <h2>详情、规格、出价记录</h2>
+                </div>
+                <div class="tabs" id="tabs"></div>
+              </div>
+              <div id="tab-panel"></div>
+            </article>
+
+            <aside class="card seller-card">
+              <div class="seller-header">
+                <div class="avatar" id="seller-avatar"></div>
+                <div>
+                  <p class="card-kicker">卖家信息</p>
+                  <h2 id="seller-name"></h2>
+                  <p class="seller-sub" id="seller-sub"></p>
+                </div>
+              </div>
+              <div class="seller-stats">
+                <div><strong>4.9/5.0</strong><span>综合评分</span></div>
+                <div><strong>1,284</strong><span>成交记录</span></div>
+                <div><strong>12 分钟</strong><span>平均响应</span></div>
+              </div>
+              <div class="badges" id="seller-badges"></div>
+              <div class="seller-actions">
+                <button class="btn primary action-button" id="btn-follow">关注卖家</button>
+                <button class="btn action-button" id="btn-share">复制页面链接</button>
+              </div>
+              <div class="seller-note">
+                <p class="card-kicker">说明</p>
+                <p>这个页面是为了快速搭建“可公开访问的拍卖详情页”而做的单文件原创模板，不依赖后端即可直接部署到静态托管平台。</p>
+              </div>
+            </aside>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div class="overlay" id="settings-overlay" aria-hidden="true">
+      <div class="modal">
+        <div class="modal-head">
+          <div>
+            <p class="card-kicker">编辑素材</p>
+            <h2>修改标题、价格、图片和卖家信息</h2>
+          </div>
+          <button class="btn" id="btn-close-settings">关闭</button>
+        </div>
+        <div class="settings-grid">
+          <div class="settings-form">
+            <section class="settings-section">
+              <p class="settings-title">基础信息</p>
+              <label class="form-label">标题</label>
+              <input class="input" id="set-title" />
+              <div style="height: 10px"></div>
+              <label class="form-label">副标题</label>
+              <input class="input" id="set-subtitle" />
+              <div style="height: 10px"></div>
+              <label class="form-label">商品编号</label>
+              <input class="input" id="set-lot" />
+            </section>
+            <section class="settings-section">
+              <p class="settings-title">价格</p>
+              <label class="form-label">当前价格</label>
+              <input class="input" id="set-current" type="number" step="100" />
+              <div style="height: 10px"></div>
+              <label class="form-label">即决价格</label>
+              <input class="input" id="set-buyout" type="number" step="100" />
+              <div style="height: 10px"></div>
+              <label class="form-label">加价幅度</label>
+              <input class="input" id="set-increment" type="number" step="50" />
+            </section>
+            <section class="settings-section">
+              <p class="settings-title">卖家信息</p>
+              <label class="form-label">卖家名称</label>
+              <input class="input" id="set-seller-name" />
+              <div style="height: 10px"></div>
+              <label class="form-label">卖家评分</label>
+              <input class="input" id="set-seller-rating" />
+              <div style="height: 10px"></div>
+              <label class="form-label">响应说明</label>
+              <input class="input" id="set-seller-response" />
+              <div style="height: 10px"></div>
+              <label class="form-label">头像字母</label>
+              <input class="input" id="set-seller-avatar" maxlength="2" />
+            </section>
+          </div>
+
+          <div class="settings-form">
+            <section class="settings-section">
+              <p class="settings-title">图片 1</p>
+              <label class="form-label">图片标题</label>
+              <input class="input" id="set-image-0-label" />
+              <div style="height: 10px"></div>
+              <label class="form-label">图片地址</label>
+              <input class="input" id="set-image-0-src" placeholder="粘贴图片 URL 或 data URL" />
+              <div style="height: 10px"></div>
+              <label class="form-label">上传主图</label>
+              <input class="input" id="set-image-0-file" type="file" accept="image/*" />
+              <div class="preview-tile"><img id="set-image-0-preview" alt="图片1预览" /></div>
+            </section>
+
+            <section class="settings-section">
+              <p class="settings-title">图片 2</p>
+              <label class="form-label">图片标题</label>
+              <input class="input" id="set-image-1-label" />
+              <div style="height: 10px"></div>
+              <label class="form-label">图片地址</label>
+              <input class="input" id="set-image-1-src" placeholder="粘贴图片 URL 或 data URL" />
+              <div style="height: 10px"></div>
+              <label class="form-label">上传细节图</label>
+              <input class="input" id="set-image-1-file" type="file" accept="image/*" />
+              <div class="preview-tile"><img id="set-image-1-preview" alt="图片2预览" /></div>
+            </section>
+
+            <div class="settings-actions">
+              <button class="btn primary" id="btn-save">保存到本地</button>
+              <button class="btn" id="btn-reset">恢复示例</button>
+            </div>
+            <p class="settings-hint">修改会自动保存到浏览器本地。你刷新页面后还能保留当前 demo 配置。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="preview-overlay" aria-hidden="true">
+      <div class="modal">
+        <div class="modal-head">
+          <div>
+            <p class="card-kicker">图片预览</p>
+            <h2 id="preview-title"></h2>
+          </div>
+          <button class="btn" id="btn-close-preview">关闭</button>
+        </div>
+        <img class="modal-image" id="preview-image" alt="预览图" />
+      </div>
+    </div>
+
+    <script>
+      const STORAGE_KEY = 'auction-demo-settings-v1';
+
+      function createArtwork(id, label, palette, motif) {
+        const [start, end] = palette;
+        const body = motif === 'front'
+          ? `
+            <rect x="260" y="182" width="680" height="482" rx="44" fill="rgba(255,255,255,0.14)" stroke="rgba(255,255,255,0.26)" />
+            <rect x="340" y="236" width="520" height="320" rx="28" fill="rgba(15,23,42,0.72)" />
+            <circle cx="600" cy="395" r="118" fill="rgba(255,255,255,0.18)" />
+            <circle cx="600" cy="395" r="72" fill="rgba(255,255,255,0.32)" />
+            <rect x="422" y="590" width="356" height="34" rx="17" fill="rgba(255,255,255,0.24)" />
+          `
+          : `
+            <rect x="242" y="196" width="716" height="454" rx="36" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.22)" />
+            <path d="M356 512 L500 378 L618 466 L742 332 L890 512" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="448" cy="322" r="42" fill="rgba(255,255,255,0.28)" />
+            <circle cx="742" cy="290" r="18" fill="rgba(255,255,255,0.55)" />
+            <path d="M318 560 H882" stroke="rgba(255,255,255,0.26)" stroke-width="12" stroke-linecap="round" />
+          `;
+
+        const svg = `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="${label}">
+            <defs>
+              <linearGradient id="bg-${id}" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="${start}" />
+                <stop offset="100%" stop-color="${end}" />
+              </linearGradient>
+              <radialGradient id="shine-${id}" cx="50%" cy="38%" r="72%">
+                <stop offset="0%" stop-color="rgba(255,255,255,0.38)" />
+                <stop offset="100%" stop-color="rgba(255,255,255,0)" />
+              </radialGradient>
+            </defs>
+            <rect width="1200" height="900" fill="url(#bg-${id})" />
+            <circle cx="600" cy="320" r="290" fill="url(#shine-${id})" />
+            ${body}
+            <text x="82" y="126" fill="rgba(255,255,255,0.8)" font-size="48" font-family="Arial, Helvetica, sans-serif" font-weight="700">${label}</text>
+            <text x="82" y="178" fill="rgba(255,255,255,0.68)" font-size="24" font-family="Arial, Helvetica, sans-serif">Auction demo artwork</text>
+          </svg>
+        `;
+        return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+      }
+
+      function formatCurrency(value) {
+        return `¥${new Intl.NumberFormat('ja-JP').format(value)}`;
+      }
+      function pad(value) { return String(value).padStart(2, '0'); }
+
+      function defaultSettings() {
+        return {
+          itemTitle: '拍卖详情页 Demo · 复古展示套装',
+          subtitle: '原创实现的拍卖商品详情页骨架，可直接替换成你的商品文案和图片。',
+          lotNumber: 'Lot #A-20260422',
+          currentBid: 4980,
+          buyoutPrice: 6980,
+          minIncrement: 100,
+          sellerName: 'Shoppers Studio',
+          sellerRating: '98.7% 好评',
+          sellerResponse: '24 小时内发货',
+          sellerAvatar: 'S',
+          images: [
+            { label: '正面图', alt: '拍卖商品正面图', src: createArtwork('front-art', '正面图', ['#1f2937', '#f59e0b'], 'front') },
+            { label: '细节图', alt: '拍卖商品细节图', src: createArtwork('detail-art', '细节图', ['#0f766e', '#0ea5e9'], 'detail') },
+          ],
+        };
+      }
+
+      const settings = (() => {
+        try { return Object.assign(defaultSettings(), JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')); }
+        catch { return defaultSettings(); }
+      })();
+
+      const state = {
+        activeIndex: 0,
+        activeTab: 'overview',
+        isWatching: false,
+        bidCount: 12,
+        watchers: 128,
+        bidHistory: [
+          { time: '2026-04-22 12:10', amount: 4980, note: '当前领先出价' },
+          { time: '2026-04-22 11:34', amount: 4680, note: '一次加价成功' },
+          { time: '2026-04-22 10:52', amount: 4380, note: '新买家加入竞拍' },
+          { time: '2026-04-22 09:40', amount: 4080, note: '热度持续上升' },
+        ],
+      };
+
+      const endAt = new Date();
+      endAt.setHours(endAt.getHours() + 2);
+      endAt.setMinutes(endAt.getMinutes() + 48);
+      endAt.setSeconds(endAt.getSeconds() + 15);
+
+      const el = {
+        title: document.getElementById('page-title'),
+        subtitle: document.getElementById('page-subtitle'),
+        lot: document.getElementById('lot-number'),
+        tags: document.getElementById('listing-tags'),
+        mainImage: document.getElementById('main-image'),
+        mainImageLabel: document.getElementById('main-image-label'),
+        thumbs: document.getElementById('thumbs'),
+        bidCount: document.getElementById('bid-count'),
+        watchers: document.getElementById('watchers'),
+        countdownMeta: document.getElementById('countdown-meta'),
+        itemSubtitle: document.getElementById('item-subtitle'),
+        currentBid: document.getElementById('current-bid'),
+        buyoutPrice: document.getElementById('buyout-price'),
+        minIncrement: document.getElementById('min-increment'),
+        endAt: document.getElementById('end-at'),
+        countdownPill: document.getElementById('countdown-pill'),
+        bidInput: document.getElementById('bid-input'),
+        quickBids: document.getElementById('quick-bids'),
+        sellerSummaryNote: document.getElementById('seller-summary-note'),
+        tabs: document.getElementById('tabs'),
+        panel: document.getElementById('tab-panel'),
+        sellerAvatar: document.getElementById('seller-avatar'),
+        sellerName: document.getElementById('seller-name'),
+        sellerSub: document.getElementById('seller-sub'),
+        sellerBadges: document.getElementById('seller-badges'),
+        editBtn: document.getElementById('btn-edit'),
+        copyBtn: document.getElementById('btn-copy'),
+        watchBtn: document.getElementById('btn-watch'),
+        followBtn: document.getElementById('btn-follow'),
+        shareBtn: document.getElementById('btn-share'),
+        bidBtn: document.getElementById('btn-bid'),
+        buyBtn: document.getElementById('btn-buy'),
+        previewOverlay: document.getElementById('preview-overlay'),
+        previewImage: document.getElementById('preview-image'),
+        previewTitle: document.getElementById('preview-title'),
+        previewClose: document.getElementById('btn-close-preview'),
+        settingsOverlay: document.getElementById('settings-overlay'),
+        closeSettings: document.getElementById('btn-close-settings'),
+        saveSettings: document.getElementById('btn-save'),
+        resetSettings: document.getElementById('btn-reset'),
+      };
+
+      const inputs = {
+        title: document.getElementById('set-title'),
+        subtitle: document.getElementById('set-subtitle'),
+        lot: document.getElementById('set-lot'),
+        current: document.getElementById('set-current'),
+        buyout: document.getElementById('set-buyout'),
+        increment: document.getElementById('set-increment'),
+        sellerName: document.getElementById('set-seller-name'),
+        sellerRating: document.getElementById('set-seller-rating'),
+        sellerResponse: document.getElementById('set-seller-response'),
+        sellerAvatar: document.getElementById('set-seller-avatar'),
+        image0Label: document.getElementById('set-image-0-label'),
+        image0Src: document.getElementById('set-image-0-src'),
+        image0File: document.getElementById('set-image-0-file'),
+        image0Preview: document.getElementById('set-image-0-preview'),
+        image1Label: document.getElementById('set-image-1-label'),
+        image1Src: document.getElementById('set-image-1-src'),
+        image1File: document.getElementById('set-image-1-file'),
+        image1Preview: document.getElementById('set-image-1-preview'),
+      };
+
+      const listingTags = ['匿名配送', '高热度', '可收藏'];
+      const sellerBadges = ['实名认证', '极速响应', '高复购', '支持追踪'];
+      const specs = [
+        { label: '商品状态', value: '接近全新' },
+        { label: '出品地区', value: '东京都' },
+        { label: '发货方式', value: '匿名配送' },
+        { label: '预计发货', value: '24 小时内' },
+        { label: '支持退换', value: '视情况而定' },
+        { label: '库存数量', value: '1 件' },
+      ];
+      const quickBidAmounts = [100, 300, 500, 800];
+
+      function render() {
+        el.title.textContent = settings.itemTitle;
+        el.subtitle.textContent = settings.subtitle;
+        el.lot.textContent = settings.lotNumber;
+        el.itemSubtitle.textContent = settings.subtitle;
+        el.currentBid.textContent = formatCurrency(settings.currentBid);
+        el.buyoutPrice.textContent = formatCurrency(settings.buyoutPrice);
+        el.minIncrement.textContent = `每次 +${formatCurrency(settings.minIncrement)}`;
+        el.bidInput.min = settings.currentBid + settings.minIncrement;
+        if (Number(el.bidInput.value) < Number(el.bidInput.min)) {
+          el.bidInput.value = settings.currentBid + settings.minIncrement;
+        }
+        el.bidCount.textContent = state.bidCount;
+        el.watchers.textContent = state.watchers;
+        el.countdownMeta.textContent = countdown();
+        el.endAt.textContent = endAt.toLocaleString('zh-CN', {
+          year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+        });
+        el.countdownPill.textContent = countdown();
+        el.sellerSummaryNote.textContent = settings.sellerResponse;
+        el.sellerAvatar.textContent = settings.sellerAvatar || 'S';
+        el.sellerName.textContent = settings.sellerName;
+        el.sellerSub.textContent = `${settings.sellerRating} · ${settings.sellerResponse}`;
+
+        el.tags.innerHTML = listingTags.map(tag => `<span class="tag">${tag}</span>`).join('');
+        el.sellerBadges.innerHTML = sellerBadges.map(tag => `<span class="tag">${tag}</span>`).join('');
+        el.quickBids.innerHTML = quickBidAmounts.map(amount => `<button class="quick-bid" data-amount="${amount}">+${formatCurrency(amount)}</button>`).join('');
+
+        renderImages();
+        renderTabs();
+        saveToLocalStorage(false);
+      }
+
+      function renderImages() {
+        const images = normalizedImages();
+        const active = images[state.activeIndex];
+        el.mainImage.src = active.src;
+        el.mainImage.alt = active.alt;
+        el.mainImageLabel.textContent = active.label;
+
+        el.thumbs.innerHTML = images.map((image, idx) => `
+          <button class="thumb ${idx === state.activeIndex ? 'active' : ''}" data-index="${idx}" type="button">
+            <img src="${image.src}" alt="${image.alt}" />
+            <span>${image.label}</span>
+          </button>
+        `).join('');
+
+        inputs.image0Preview.src = settings.images[0].src;
+        inputs.image1Preview.src = settings.images[1].src;
+      }
+
+      function normalizedImages() {
+        return settings.images.map((image, idx) => ({
+          label: image.label || `图片 ${idx + 1}`,
+          alt: image.alt || image.label || `图片 ${idx + 1}`,
+          src: image.src || createArtwork(`fallback-${idx}`, image.label || `图片 ${idx + 1}`, ['#1f2937', '#0ea5e9'], idx === 0 ? 'front' : 'detail'),
+        }));
+      }
+
+      function renderTabs() {
+        const tabs = [
+          { key: 'overview', label: '概览' },
+          { key: 'specs', label: '规格' },
+          { key: 'bids', label: '记录' },
+        ];
+        el.tabs.innerHTML = tabs.map(tab => `<button class="tab ${tab.key === state.activeTab ? 'active' : ''}" data-tab="${tab.key}">${tab.label}</button>`).join('');
+
+        if (state.activeTab === 'overview') {
+          el.panel.innerHTML = `
+            <div class="description-grid">
+              <div class="desc-item"><span class="desc-label">商品状态</span><span class="desc-value">接近全新</span></div>
+              <div class="desc-item"><span class="desc-label">商品编号</span><span class="desc-value">${settings.lotNumber}</span></div>
+              <div class="desc-item"><span class="desc-label">配送方式</span><span class="desc-value">匿名配送 / 可追踪</span></div>
+              <div class="desc-item"><span class="desc-label">发货地</span><span class="desc-value">东京都</span></div>
+              <div class="desc-item"><span class="desc-label">分类</span><span class="desc-value">收藏品 / 展示类</span></div>
+              <div class="desc-item"><span class="desc-label">剩余时长</span><span class="desc-value">${countdown()}</span></div>
+            </div>
+            <div class="paragraphs">
+              <p>这是一个原创实现的拍卖详情页 demo，保留了你发来的那类页面常见的结构：主图、缩略图、价格卡、卖家信息和出价记录。</p>
+              <p>右上角点“编辑素材”后，你可以直接修改标题、价格、卖家信息和图片地址，也可以上传本地图片做预览。</p>
+            </div>
+          `;
+        } else if (state.activeTab === 'specs') {
+          el.panel.innerHTML = `
+            <div class="spec-grid">
+              ${specs.map(spec => `
+                <div class="spec-item"><span class="spec-label">${spec.label}</span><span class="spec-value">${spec.value}</span></div>
+              `).join('')}
+            </div>
+            <div style="height:14px"></div>
+            <div class="shipping-line">
+              <div class="shipping-step"><span class="step-index">1</span><div><h3>确认订单</h3><p>提交出价后会更新当前价格并写入记录。</p></div></div>
+              <div class="shipping-step"><span class="step-index">2</span><div><h3>卖家发货</h3><p>这里保留了一个偏二手拍卖站的状态展示风格。</p></div></div>
+              <div class="shipping-step"><span class="step-index">3</span><div><h3>到货签收</h3><p>可以继续扩展为真实订单页或者商品详情页。</p></div></div>
+            </div>
+          `;
+        } else {
+          el.panel.innerHTML = `
+            <div class="timeline">
+              ${state.bidHistory.map(entry => `
+                <div class="timeline-card">
+                  <strong>${formatCurrency(entry.amount)}</strong>
+                  <p>${entry.time} · ${entry.note}</p>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+      }
+
+      function countdown() {
+        const now = new Date();
+        const diff = Math.max(0, endAt.getTime() - now.getTime());
+        const totalSeconds = Math.floor(diff / 1000);
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+      }
+
+      function saveToLocalStorage(showToast = true) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+        if (showToast) {
+          // keep it quiet
+        }
+      }
+
+      function loadFromInputs() {
+        settings.itemTitle = inputs.title.value.trim();
+        settings.subtitle = inputs.subtitle.value.trim();
+        settings.lotNumber = inputs.lot.value.trim();
+        settings.currentBid = Number(inputs.current.value || 0);
+        settings.buyoutPrice = Number(inputs.buyout.value || 0);
+        settings.minIncrement = Number(inputs.increment.value || 0);
+        settings.sellerName = inputs.sellerName.value.trim();
+        settings.sellerRating = inputs.sellerRating.value.trim();
+        settings.sellerResponse = inputs.sellerResponse.value.trim();
+        settings.sellerAvatar = inputs.sellerAvatar.value.trim() || 'S';
+        settings.images[0].label = inputs.image0Label.value.trim();
+        settings.images[0].src = inputs.image0Src.value.trim();
+        settings.images[1].label = inputs.image1Label.value.trim();
+        settings.images[1].src = inputs.image1Src.value.trim();
+      }
+
+      function fillSettingsPanel() {
+        inputs.title.value = settings.itemTitle;
+        inputs.subtitle.value = settings.subtitle;
+        inputs.lot.value = settings.lotNumber;
+        inputs.current.value = settings.currentBid;
+        inputs.buyout.value = settings.buyoutPrice;
+        inputs.increment.value = settings.minIncrement;
+        inputs.sellerName.value = settings.sellerName;
+        inputs.sellerRating.value = settings.sellerRating;
+        inputs.sellerResponse.value = settings.sellerResponse;
+        inputs.sellerAvatar.value = settings.sellerAvatar;
+        inputs.image0Label.value = settings.images[0].label;
+        inputs.image0Src.value = settings.images[0].src;
+        inputs.image1Label.value = settings.images[1].label;
+        inputs.image1Src.value = settings.images[1].src;
+        inputs.image0Preview.src = settings.images[0].src;
+        inputs.image1Preview.src = settings.images[1].src;
+      }
+
+      function openSettings() {
+        fillSettingsPanel();
+        el.settingsOverlay.classList.add('open');
+        el.settingsOverlay.setAttribute('aria-hidden', 'false');
+      }
+      function closeSettings() {
+        el.settingsOverlay.classList.remove('open');
+        el.settingsOverlay.setAttribute('aria-hidden', 'true');
+      }
+      function openPreview(index = state.activeIndex) {
+        const image = normalizedImages()[index];
+        el.previewImage.src = image.src;
+        el.previewTitle.textContent = image.label;
+        el.previewOverlay.classList.add('open');
+        el.previewOverlay.setAttribute('aria-hidden', 'false');
+      }
+      function closePreview() {
+        el.previewOverlay.classList.remove('open');
+        el.previewOverlay.setAttribute('aria-hidden', 'true');
+      }
+
+      function addBid(amount) {
+        settings.currentBid = amount;
+        state.bidCount += 1;
+        state.watchers += 1;
+        state.bidHistory.unshift({
+          time: new Date().toLocaleString('zh-CN', {
+            year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+          }),
+          amount,
+          note: '你刚刚提交了新的出价',
+        });
+        render();
+      }
+
+      function toggleWatch() {
+        state.isWatching = !state.isWatching;
+        state.watchers += state.isWatching ? 1 : -1;
+        el.watchBtn.textContent = state.isWatching ? '已关注卖家' : '关注卖家';
+        el.followBtn.textContent = el.watchBtn.textContent;
+        render();
+      }
+
+      function bindEvents() {
+        document.getElementById('main-image-btn').addEventListener('click', () => openPreview());
+        document.getElementById('thumbs').addEventListener('click', (event) => {
+          const button = event.target.closest('.thumb');
+          if (!button) return;
+          state.activeIndex = Number(button.dataset.index);
+          renderImages();
+        });
+        document.getElementById('listing-tags').addEventListener('click', () => {});
+        document.getElementById('tabs').addEventListener('click', (event) => {
+          const button = event.target.closest('.tab');
+          if (!button) return;
+          state.activeTab = button.dataset.tab;
+          renderTabs();
+        });
+        document.getElementById('btn-edit').addEventListener('click', openSettings);
+        document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
+        document.getElementById('btn-close-preview').addEventListener('click', closePreview);
+        document.getElementById('btn-copy').addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(location.href); el.copyBtn.textContent = '已复制'; setTimeout(() => el.copyBtn.textContent = '复制链接', 1000); } catch {}
+        });
+        document.getElementById('btn-share').addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(location.href); el.shareBtn.textContent = '已复制'; setTimeout(() => el.shareBtn.textContent = '复制页面链接', 1000); } catch {}
+        });
+        document.getElementById('btn-follow').addEventListener('click', toggleWatch);
+        document.getElementById('btn-watch').addEventListener('click', toggleWatch);
+        document.getElementById('btn-buy').addEventListener('click', () => {
+          alert(`演示模式下一口价为 ${formatCurrency(settings.buyoutPrice)}`);
+        });
+        document.getElementById('btn-bid').addEventListener('click', () => {
+          const next = Number(el.bidInput.value);
+          if (next < settings.currentBid + settings.minIncrement) {
+            alert('出价需要至少高于当前价格一个增量');
+            return;
+          }
+          addBid(next);
+          el.bidInput.value = settings.currentBid + settings.minIncrement;
+        });
+        el.quickBids.addEventListener('click', (event) => {
+          const button = event.target.closest('.quick-bid');
+          if (!button) return;
+          el.bidInput.value = settings.currentBid + Number(button.dataset.amount);
+        });
+        el.settingsOverlay.addEventListener('click', (event) => {
+          if (event.target === el.settingsOverlay) closeSettings();
+        });
+        el.previewOverlay.addEventListener('click', (event) => {
+          if (event.target === el.previewOverlay) closePreview();
+        });
+        inputs.image0File.addEventListener('change', handleFile(0));
+        inputs.image1File.addEventListener('change', handleFile(1));
+        el.saveSettings.addEventListener('click', () => {
+          loadFromInputs();
+          render();
+          closeSettings();
+        });
+        el.resetSettings.addEventListener('click', () => {
+          Object.assign(settings, defaultSettings());
+          state.activeIndex = 0;
+          state.activeTab = 'overview';
+          state.isWatching = false;
+          state.bidCount = 12;
+          state.watchers = 128;
+          state.bidHistory = [
+            { time: '2026-04-22 12:10', amount: 4980, note: '当前领先出价' },
+            { time: '2026-04-22 11:34', amount: 4680, note: '一次加价成功' },
+            { time: '2026-04-22 10:52', amount: 4380, note: '新买家加入竞拍' },
+            { time: '2026-04-22 09:40', amount: 4080, note: '热度持续上升' },
+          ];
+          el.watchBtn.textContent = '关注卖家';
+          el.followBtn.textContent = '关注卖家';
+          render();
+          fillSettingsPanel();
+        });
+      }
+
+      function handleFile(index) {
+        return (event) => {
+          const file = event.target.files && event.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            settings.images[index].src = String(reader.result || '');
+            settings.images[index].label = inputs[`image${index}Label`].value.trim() || settings.images[index].label;
+            inputs[`image${index}Src`].value = settings.images[index].src;
+            inputs[`image${index}Preview`].src = settings.images[index].src;
+            renderImages();
+          };
+          reader.readAsDataURL(file);
+        };
+      }
+
+      function tick() {
+        el.countdownMeta.textContent = countdown();
+        el.countdownPill.textContent = countdown();
+      }
+
+      // Initial render and inputs.
+      el.pageTitle = document.getElementById('page-title');
+      el.pageTitle.textContent = settings.itemTitle;
+      el.pageSubtitle = document.getElementById('page-subtitle');
+      el.pageSubtitle.textContent = settings.subtitle;
+      el.pageTitle = document.getElementById('page-title');
+      document.getElementById('page-title').textContent = settings.itemTitle;
+      document.getElementById('page-subtitle').textContent = settings.subtitle;
+      document.getElementById('lot-number').textContent = settings.lotNumber;
+
+      fillSettingsPanel();
+      bindEvents();
+      render();
+      el.bidInput.value = settings.currentBid + settings.minIncrement;
+      tick();
+      setInterval(tick, 1000);
+    </script>
+  </body>
+</html>
